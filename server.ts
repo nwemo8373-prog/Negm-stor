@@ -50,6 +50,42 @@ function clearIframeCookie(res: Response, name: string) {
   );
 }
 
+const GOOGLE_JWKS_URL =
+  'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
+
+function resolveFirebaseProjectId(): string {
+  if (process.env.FIREBASE_PROJECT_ID) return process.env.FIREBASE_PROJECT_ID.trim();
+  try {
+    const raw = fs.readFileSync(path.resolve('firebase-applet-config.json'), 'utf8');
+    const parsed = JSON.parse(raw) as { projectId?: string };
+    if (parsed.projectId) return parsed.projectId;
+  } catch {
+    // ignore missing config
+  }
+  return 'gen-lang-client-0776019211';
+}
+
+const FIREBASE_PROJECT_ID = resolveFirebaseProjectId();
+let cachedJwks: Array<crypto.JsonWebKey & { kid?: string }> = [];
+let cachedJwksExpires = 0;
+
+async function getFirebaseJwks() {
+  const now = Date.now();
+  if (cachedJwks.length > 0 && now < cachedJwksExpires) return cachedJwks;
+  const res = await fetch(GOOGLE_JWKS_URL);
+  if (!res.ok) throw new Error('Failed to fetch Firebase public keys');
+  const body = (await res.json()) as { keys?: Array<crypto.JsonWebKey & { kid?: string }> };
+  cachedJwks = body.keys || [];
+  cachedJwksExpires = now + 3600 * 1000;
+  return cachedJwks;
+}
+
+function decodeBase64UrlJson<T>(segment: string): T {
+  const pad = '='.repeat((4 - (segment.length % 4)) % 4);
+  const b64 = (segment + pad).replace(/-/g, '+').replace(/_/g, '/');
+  return JSON.parse(Buffer.from(b64, 'base64').toString('utf8')) as T;
+}
+
 async function verifyOwnerFirebase(req: Request, res: Response, next: NextFunction) {
   try {
     // CSRF guard for cookie-authenticated routes
@@ -62,18 +98,46 @@ async function verifyOwnerFirebase(req: Request, res: Response, next: NextFuncti
     const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
     if (!token) return res.status(401).json({ error: 'Missing Firebase Bearer token' });
 
-    const verifyRes = await fetch(
-      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(token)}`
-    );
-    if (!verifyRes.ok) return res.status(401).json({ error: 'Invalid Firebase token' });
+    const parts = token.split('.');
+    if (parts.length !== 3) return res.status(401).json({ error: 'Malformed Firebase JWT' });
 
-    const claims = (await verifyRes.json()) as {
-      email?: string;
-      email_verified?: string | boolean;
+    const header = decodeBase64UrlJson<{ kid?: string; alg?: string }>(parts[0]);
+    const claims = decodeBase64UrlJson<{
+      aud?: string;
+      iss?: string;
       sub?: string;
-    };
-    const verified = claims.email_verified === true || claims.email_verified === 'true';
-    if (!verified || (claims.email || '').toLowerCase() !== OWNER_EMAIL) {
+      exp?: number;
+      iat?: number;
+      email?: string;
+      email_verified?: boolean;
+    }>(parts[1]);
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (header.alg !== 'RS256' || !header.kid) {
+      return res.status(401).json({ error: 'Unsupported Firebase token header' });
+    }
+    if (
+      claims.aud !== FIREBASE_PROJECT_ID ||
+      claims.iss !== `https://securetoken.google.com/${FIREBASE_PROJECT_ID}` ||
+      !claims.sub ||
+      !claims.exp ||
+      claims.exp < nowSec ||
+      (claims.iat && claims.iat > nowSec + 60)
+    ) {
+      return res.status(401).json({ error: 'Expired or invalid Firebase token claims' });
+    }
+
+    const jwks = await getFirebaseJwks();
+    const jwk = jwks.find((k) => k.kid === header.kid);
+    if (!jwk) return res.status(401).json({ error: 'Matching Firebase signing key not found' });
+
+    const publicKey = crypto.createPublicKey({ key: jwk, format: 'jwk' });
+    const sigPad = '='.repeat((4 - (parts[2].length % 4)) % 4);
+    const sigBuf = Buffer.from((parts[2] + sigPad).replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+    const valid = crypto.verify('RSA-SHA256', Buffer.from(`${parts[0]}.${parts[1]}`), publicKey, sigBuf);
+    if (!valid) return res.status(401).json({ error: 'Invalid Firebase token signature' });
+
+    if (claims.email_verified !== true || (claims.email || '').toLowerCase() !== OWNER_EMAIL) {
       return res.status(403).json({ error: 'Forbidden: Store Owner only' });
     }
     next();

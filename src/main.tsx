@@ -3,6 +3,15 @@ import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
 import './index.css';
 
-registerSW({ immediate: true });
+try {
+  registerSW({
+    immediate: true,
+    onRegisterError(err) {
+      console.warn('Service Worker registration skipped:', err);
+    },
+  });
+} catch (err) {
+  console.warn('Service Worker unavailable:', err);
+}
 
 createRoot(document.getElementById('root')!).render(<App />);

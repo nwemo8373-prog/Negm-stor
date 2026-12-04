@@ -6,7 +6,10 @@ import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
-  const base = process.env.VITE_BASE_PATH || './';
+  const ciRepo = process.env.GITHUB_REPOSITORY?.split('/')[1];
+  const base =
+    process.env.VITE_BASE_PATH ||
+    (process.env.GITHUB_ACTIONS === 'true' && ciRepo ? `/${ciRepo}/` : './');
   const manifestRoot = base === './' ? './' : base;
 
   return {
@@ -64,7 +67,7 @@ export default defineConfig(() => {
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,webp,woff,woff2}'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          navigateFallbackDenylist: [/\/share\//],
+          navigateFallbackDenylist: [/\/share\//, /^\/api\//, /^\/auth\//],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

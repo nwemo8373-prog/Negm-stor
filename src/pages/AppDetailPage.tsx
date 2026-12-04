@@ -20,7 +20,7 @@ import { Link, useParams } from 'react-router-dom';
 import { AdUnit } from '../components/AdUnit';
 import { AppCard } from '../components/AppCard';
 import { DownloadModal } from '../components/DownloadModal';
-import { ShareModal, buildPublicShareUrl } from '../components/ShareModal';
+import { ShareModal, buildPublicShareUrl, getSiteRootUrl } from '../components/ShareModal';
 import { useStore } from '../contexts/StoreContext';
 import { formatBytes, formatCount, isSafeHttpUrl } from '../lib/constants';
 import {
@@ -77,7 +77,7 @@ export function AppDetailPage() {
     markAppViewed(app.id);
     const appTitle = `${app.name} v${app.version} — NEGM STORE`;
     const appDesc = `${app.shortDesc} · ${app.developer} · Android ${app.minAndroid}+`;
-    const appIcon = app.iconUrl || new URL('./og-negm-store.jpg', window.location.href).toString();
+    const appIcon = app.iconUrl || `${getSiteRootUrl()}og-negm-store.jpg`;
     const shareUrl = buildPublicShareUrl(app);
 
     document.title = appTitle;

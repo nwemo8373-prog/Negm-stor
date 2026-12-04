@@ -153,7 +153,7 @@ export default {
     if (url.pathname.startsWith('/share/') && request.method === 'GET') {
       const slug = url.pathname.replace(/^\/share\//, '').replace(/\/+$/, '');
       const safeSlug = slug.replace(/[^a-zA-Z0-9\-_]/g, '');
-      const siteRoot = (env.ALLOWED_ORIGINS || 'https://nwemo8373-prog.github.io/Negm-stor').split(',')[0].trim().replace(/\/+$/, '');
+      const siteRoot = (env.SITE_URL || 'https://nwemo8373-prog.github.io/Negm-stor').trim().replace(/\/+$/, '');
       const targetUrl = `${siteRoot}/#/app/${encodeURIComponent(safeSlug)}`;
       let title = 'NEGM STORE — متجر الألعاب وتطبيقات Android';
       let desc = 'اكتشف وحمّل أحدث ألعاب وتطبيقات Android الموثقة على NEGM STORE.';

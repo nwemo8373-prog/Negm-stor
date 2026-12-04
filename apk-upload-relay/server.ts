@@ -14,11 +14,72 @@
  *   GITHUB_REPO=your-username/negm-store-files
  *   ALLOWED_ORIGIN=https://your-username.github.io
  */
+import crypto from 'node:crypto';
 import { Readable } from 'node:stream';
 import express from 'express';
 
 const app = express();
 const PORT = Number(process.env.PORT || 8080);
+const GOOGLE_JWKS_URL =
+  'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
+const FIREBASE_PROJECT_ID = (process.env.FIREBASE_PROJECT_ID || 'gen-lang-client-0776019211').trim();
+const OWNER_EMAIL = (process.env.OWNER_EMAIL || 'tiknegm@gmail.com').trim().toLowerCase();
+
+let cachedJwks: Array<crypto.JsonWebKey & { kid?: string }> = [];
+let cachedJwksExpires = 0;
+
+async function verifyFirebaseOwnerToken(token: string) {
+  const parts = token.split('.');
+  if (parts.length !== 3) throw new Error('Malformed Firebase JWT');
+
+  const decodePart = <T,>(seg: string) => {
+    const pad = '='.repeat((4 - (seg.length % 4)) % 4);
+    return JSON.parse(Buffer.from((seg + pad).replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')) as T;
+  };
+
+  const header = decodePart<{ kid?: string; alg?: string }>(parts[0]);
+  const claims = decodePart<{
+    aud?: string;
+    iss?: string;
+    sub?: string;
+    exp?: number;
+    email?: string;
+    email_verified?: boolean;
+  }>(parts[1]);
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (
+    header.alg !== 'RS256' ||
+    !header.kid ||
+    claims.aud !== FIREBASE_PROJECT_ID ||
+    claims.iss !== `https://securetoken.google.com/${FIREBASE_PROJECT_ID}` ||
+    !claims.sub ||
+    !claims.exp ||
+    claims.exp < nowSec
+  ) {
+    throw new Error('Invalid or expired Firebase token');
+  }
+
+  if (cachedJwks.length === 0 || Date.now() >= cachedJwksExpires) {
+    const res = await fetch(GOOGLE_JWKS_URL);
+    if (!res.ok) throw new Error('Failed to fetch Firebase JWKs');
+    const body = (await res.json()) as { keys?: Array<crypto.JsonWebKey & { kid?: string }> };
+    cachedJwks = body.keys || [];
+    cachedJwksExpires = Date.now() + 3600 * 1000;
+  }
+
+  const jwk = cachedJwks.find((k) => k.kid === header.kid);
+  if (!jwk) throw new Error('Matching JWK not found');
+  const publicKey = crypto.createPublicKey({ key: jwk, format: 'jwk' });
+  const sigPad = '='.repeat((4 - (parts[2].length % 4)) % 4);
+  const sigBuf = Buffer.from((parts[2] + sigPad).replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+  const valid = crypto.verify('RSA-SHA256', Buffer.from(`${parts[0]}.${parts[1]}`), publicKey, sigBuf);
+  if (!valid) throw new Error('Invalid Firebase token signature');
+
+  if (claims.email_verified !== true || (claims.email || '').toLowerCase() !== OWNER_EMAIL) {
+    throw new Error('Forbidden: Owner only');
+  }
+}
 
 app.use((req, res, next) => {
   const origin = req.headers.origin || '';
@@ -40,13 +101,11 @@ app.post('/releases/stream-apk', async (req, res) => {
     const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
     if (!token) return res.status(401).json({ error: 'Missing Bearer ID token' });
 
-    // Verify token via Google TokenInfo or JWK in production (use firebase-admin verifyIdToken or JWK check)
-    const verifyRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(token)}`);
-    if (!verifyRes.ok) return res.status(401).json({ error: 'Invalid Firebase token' });
-    const claims = (await verifyRes.json()) as { email?: string; email_verified?: string | boolean };
-    const isVerified = claims.email_verified === true || claims.email_verified === 'true';
-    if (!isVerified || (claims.email || '').toLowerCase() !== (process.env.OWNER_EMAIL || '').toLowerCase()) {
-      return res.status(403).json({ error: 'Forbidden: Owner only' });
+    try {
+      await verifyFirebaseOwnerToken(token);
+    } catch (authErr) {
+      const msg = authErr instanceof Error ? authErr.message : 'Unauthorized';
+      return res.status(msg.startsWith('Forbidden') ? 403 : 401).json({ error: msg });
     }
 
     const slug = String(req.headers['x-app-slug'] || '').replace(/[^a-z0-9\-]/g, '');

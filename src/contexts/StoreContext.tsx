@@ -75,18 +75,34 @@ const LOCAL_DOWNLOADS_KEY = 'negm_local_downloads';
 const LANG_KEY = 'negm_lang';
 const THEME_KEY = 'negm_theme';
 
+function safeStorageGet(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeStorageSet(key: string, val: string): void {
+  try {
+    localStorage.setItem(key, val);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isOwner, setIsOwner] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
 
   const [lang, setLangState] = useState<Language>(() => {
-    const saved = localStorage.getItem(LANG_KEY);
+    const saved = safeStorageGet(LANG_KEY);
     return saved === 'en' ? 'en' : 'ar';
   });
 
   const [theme, setTheme] = useState<ThemeMode>(() => {
-    const saved = localStorage.getItem(THEME_KEY);
+    const saved = safeStorageGet(THEME_KEY);
     return saved === 'light' ? 'light' : 'dark';
   });
 
@@ -162,7 +178,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
-    localStorage.setItem(LANG_KEY, lang);
+    safeStorageSet(LANG_KEY, lang);
   }, [lang]);
 
   useEffect(() => {
@@ -171,7 +187,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     } else {
       document.documentElement.classList.remove('dark');
     }
-    localStorage.setItem(THEME_KEY, theme);
+    safeStorageSet(THEME_KEY, theme);
   }, [theme]);
 
   useEffect(() => {
@@ -320,7 +336,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const markAppViewed = useCallback((appId: string) => {
     setRecentlyViewed((prev) => {
       const next = [appId, ...prev.filter((id) => id !== appId)].slice(0, 12);
-      localStorage.setItem(RECENTLY_VIEWED_KEY, JSON.stringify(next));
+      safeStorageSet(RECENTLY_VIEWED_KEY, JSON.stringify(next));
       return next;
     });
   }, []);
@@ -336,7 +352,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         downloadedAt: new Date().toISOString(),
       };
       const next = [entry, ...prev.filter((d) => d.appId !== app.id)].slice(0, 30);
-      localStorage.setItem(LOCAL_DOWNLOADS_KEY, JSON.stringify(next));
+      safeStorageSet(LOCAL_DOWNLOADS_KEY, JSON.stringify(next));
       return next;
     });
   }, []);

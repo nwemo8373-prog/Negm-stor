@@ -11,9 +11,17 @@ interface ShareModalProps {
   app?: AppEntry | null;
 }
 
-export function buildPublicShareUrl(app?: AppEntry | null): string {
+export function getSiteRootUrl(): string {
   if (typeof window === 'undefined') return 'https://nwemo8373-prog.github.io/Negm-stor/';
-  const baseUrl = new URL('./', window.location.href).toString();
+  const base = import.meta.env.BASE_URL || '/';
+  if (base.startsWith('/')) {
+    return new URL(base, window.location.origin).toString();
+  }
+  return new URL('./', window.location.href.split('#')[0]).toString();
+}
+
+export function buildPublicShareUrl(app?: AppEntry | null): string {
+  const baseUrl = getSiteRootUrl();
   if (!app) return baseUrl;
   return `${baseUrl}share/${encodeURIComponent(app.slug)}/`;
 }
@@ -27,7 +35,7 @@ export function ShareModal({ open, onClose, app }: ShareModalProps) {
   const isApp = Boolean(app);
   const shareUrl = buildPublicShareUrl(app);
   const directAppUrl = app
-    ? `${new URL('./', window.location.href).toString()}#/app/${encodeURIComponent(app.slug)}`
+    ? `${getSiteRootUrl()}#/app/${encodeURIComponent(app.slug)}`
     : shareUrl;
 
   const title = app ? `${app.name} (v${app.version}) — NEGM STORE` : 'NEGM STORE — متجر الألعاب وتطبيقات Android';

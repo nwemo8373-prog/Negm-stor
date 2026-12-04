@@ -38,39 +38,68 @@ async function dispatchBrowserNotification(
   }
 }
 
+function readSafePermission(supported: boolean): NotificationStatus {
+  if (!supported) return 'unsupported';
+  try {
+    return Notification.permission;
+  } catch {
+    return 'unsupported';
+  }
+}
+
+function readSafeStorage(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeSafeStorage(key: string, val: string): void {
+  try {
+    localStorage.setItem(key, val);
+  } catch {
+    // ignore storage errors in private mode
+  }
+}
+
 export function useAppNotifications() {
   const isSupported = typeof window !== 'undefined' && 'Notification' in window;
   const [permission, setPermission] = useState<NotificationStatus>(() =>
-    isSupported ? Notification.permission : 'unsupported'
+    readSafePermission(isSupported)
   );
   const [enabled, setEnabled] = useState<boolean>(() => {
-    if (!isSupported) return false;
-    return Notification.permission === 'granted' && localStorage.getItem(NOTIFY_OPT_IN_KEY) !== 'false';
+    const perm = readSafePermission(isSupported);
+    return perm === 'granted' && readSafeStorage(NOTIFY_OPT_IN_KEY) !== 'false';
   });
 
   const enableNotifications = useCallback(async (): Promise<'granted' | 'denied' | 'unsupported'> => {
     if (!isSupported) return 'unsupported';
-    const result = await Notification.requestPermission();
-    setPermission(result);
-    if (result === 'granted') {
-      localStorage.setItem(NOTIFY_OPT_IN_KEY, 'true');
-      setEnabled(true);
-      await dispatchBrowserNotification('NEGM STORE — الإشعارات مفعّلة', {
-        body: 'سيصلك إشعار فوري فور نشر أي لعبة أو تطبيق Android جديد على المتجر.',
-        icon: './pwa-192x192.png',
-        badge: './pwa-192x192.png',
-        tag: 'negm-notify-enabled',
-        url: '#/',
-      });
-      return 'granted';
+    try {
+      const result = await Notification.requestPermission();
+      setPermission(result);
+      if (result === 'granted') {
+        writeSafeStorage(NOTIFY_OPT_IN_KEY, 'true');
+        setEnabled(true);
+        await dispatchBrowserNotification('NEGM STORE — الإشعارات مفعّلة', {
+          body: 'سيصلك إشعار فوري فور نشر أي لعبة أو تطبيق Android جديد على المتجر.',
+          icon: './pwa-192x192.png',
+          badge: './pwa-192x192.png',
+          tag: 'negm-notify-enabled',
+          url: '#/',
+        });
+        return 'granted';
+      }
+      writeSafeStorage(NOTIFY_OPT_IN_KEY, 'false');
+      setEnabled(false);
+      return 'denied';
+    } catch {
+      return 'unsupported';
     }
-    localStorage.setItem(NOTIFY_OPT_IN_KEY, 'false');
-    setEnabled(false);
-    return 'denied';
   }, [isSupported]);
 
   const disableNotifications = useCallback(() => {
-    localStorage.setItem(NOTIFY_OPT_IN_KEY, 'false');
+    writeSafeStorage(NOTIFY_OPT_IN_KEY, 'false');
     setEnabled(false);
   }, []);
 

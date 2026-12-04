@@ -171,7 +171,10 @@ export function subscribeCategories(cb: (cats: Category[]) => void): Unsubscribe
       const items = snap.docs.map((d) => ({ ...(d.data() as Category), id: d.id }));
       cb(items);
     },
-    (err) => handleFirestoreError(err, OperationType.LIST, 'categories')
+    (err) => {
+      console.warn('Categories listener fallback:', err.message);
+      cb([]);
+    }
   );
 }
 
@@ -249,7 +252,10 @@ export function subscribeApps(isOwner: boolean, cb: (apps: AppEntry[]) => void):
       const list = snap.docs.map((d) => ({ ...(d.data() as Omit<AppEntry, 'id'>), id: d.id }));
       cb(list);
     },
-    (err) => handleFirestoreError(err, OperationType.LIST, 'apps')
+    (err) => {
+      console.warn('Apps listener fallback:', err.message);
+      cb([]);
+    }
   );
 }
 
@@ -741,7 +747,10 @@ export function subscribeTutorials(isOwner: boolean, cb: (items: Tutorial[]) => 
     (snap) => {
       cb(snap.docs.map((d) => ({ ...(d.data() as Omit<Tutorial, 'id'>), id: d.id })));
     },
-    (err) => handleFirestoreError(err, OperationType.LIST, 'tutorials')
+    (err) => {
+      console.warn('Tutorials listener fallback:', err.message);
+      cb([]);
+    }
   );
 }
 
@@ -842,28 +851,33 @@ export async function updateReportStatus(
 // --- Settings & Admin Logs ---
 
 export function subscribeStoreSettings(cb: (settings: StoreSettings) => void): Unsubscribe {
+  const defaultSettings = (): StoreSettings => ({
+    storeName: 'NEGM STORE',
+    adsensePublisherId: '',
+    adsEnabled: false,
+    adSlotHomeBanner: '',
+    adSlotAppPage: '',
+    hiddenAdRoutes: ['/admin'],
+    supabaseUrl: import.meta.env.VITE_SUPABASE_URL || '',
+    supabaseAnonKey: import.meta.env.VITE_SUPABASE_ANON_KEY || '',
+    workerUrl: import.meta.env.VITE_WORKER_URL || '',
+    githubRepo: import.meta.env.VITE_GITHUB_RELEASES_REPO || '',
+    supportEmail: 'tiknegm@gmail.com',
+  });
+
   return onSnapshot(
     doc(db, 'settings', 'store'),
     (snap) => {
       if (snap.exists()) {
         cb(snap.data() as StoreSettings);
       } else {
-        cb({
-          storeName: 'NEGM STORE',
-          adsensePublisherId: '',
-          adsEnabled: false,
-          adSlotHomeBanner: '',
-          adSlotAppPage: '',
-          hiddenAdRoutes: ['/admin'],
-          supabaseUrl: import.meta.env.VITE_SUPABASE_URL || '',
-          supabaseAnonKey: import.meta.env.VITE_SUPABASE_ANON_KEY || '',
-          workerUrl: import.meta.env.VITE_WORKER_URL || '',
-          githubRepo: import.meta.env.VITE_GITHUB_RELEASES_REPO || '',
-          supportEmail: 'tiknegm@gmail.com',
-        });
+        cb(defaultSettings());
       }
     },
-    (err) => handleFirestoreError(err, OperationType.GET, 'settings/store')
+    (err) => {
+      console.warn('Store settings listener fallback:', err.message);
+      cb(defaultSettings());
+    }
   );
 }
 

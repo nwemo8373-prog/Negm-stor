@@ -16,7 +16,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppFormModal } from '../components/admin/AppFormModal';
 import { useStore } from '../contexts/StoreContext';
 import { formatCount, slugify } from '../lib/constants';
@@ -91,6 +91,7 @@ export function AdminDashboardPage() {
 
   // Settings form state
   const [settingsDraft, setSettingsDraft] = useState<StoreSettings>(settings);
+  const settingsDraftRef = useRef<StoreSettings>(settings);
   const [ghStatus, setGhStatus] = useState<GitHubOAuthStatus | null>(null);
   const [ghBusy, setGhBusy] = useState(false);
 
@@ -102,7 +103,12 @@ export function AdminDashboardPage() {
 
   useEffect(() => {
     setSettingsDraft(settings);
+    settingsDraftRef.current = settings;
   }, [settings]);
+
+  useEffect(() => {
+    settingsDraftRef.current = settingsDraft;
+  }, [settingsDraft]);
 
   useEffect(() => {
     if (!isOwner) return;
@@ -115,7 +121,7 @@ export function AdminDashboardPage() {
           try {
             await refreshGitHubStatus();
             const repos = await setupGitHubRepositories();
-            const updated: StoreSettings = { ...settingsDraft, githubRepo: repos.filesRepo };
+            const updated: StoreSettings = { ...settingsDraftRef.current, githubRepo: repos.filesRepo };
             setSettingsDraft(updated);
             await saveStoreSettings(updated);
             notify(`تم ربط GitHub وإنشاء ${repos.filesRepo} وتفعيل Pages بنجاح`, 'success');
@@ -341,7 +347,7 @@ export function AdminDashboardPage() {
       {/* TAB 1: Overview */}
       {tab === 'overview' && (
         <div className="space-y-6">
-          {ghStatus && !ghStatus.connected && (
+          {ghStatus?.backendAvailable && !ghStatus.connected && (
             <div className="rounded-2xl border border-blue-500/30 bg-blue-600/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
               <div>
                 <p className="font-bold text-slate-900 dark:text-white">
@@ -363,6 +369,26 @@ export function AdminDashboardPage() {
                 className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold shrink-0"
               >
                 {ghStatus.configured ? 'ربط GitHub عبر OAuth' : 'عرض رابط Callback وإعداد OAuth'}
+              </button>
+            </div>
+          )}
+
+          {ghStatus && !ghStatus.backendAvailable && !settingsDraft.workerUrl && (
+            <div className="rounded-2xl border border-blue-500/30 bg-blue-600/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div>
+                <p className="font-bold text-slate-900 dark:text-white">
+                  وضع النشر الثابت (GitHub Pages): أضف رابط Cloudflare Worker أو استخدم الروابط المباشرة
+                </p>
+                <p className="text-slate-500 dark:text-slate-300 mt-0.5">
+                  عند النشر على GitHub Pages يتم رفع الصور وملفات APK بأمان عبر Cloudflare Worker أو Supabase دون تعريض أي مفاتيح سرية في المتصفح.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTab('settings')}
+                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold shrink-0"
+              >
+                إعدادات التخزين والرفع
               </button>
             </div>
           )}
@@ -854,56 +880,62 @@ export function AdminDashboardPage() {
                   اربط حساب GitHub بضغطة واحدة لإنشاء مستودع negm-store-files تلقائياً وتفعيل رفع الصور وملفات APK (حتى 2 GiB) ونشر GitHub Pages دون أي توكن داخل المتصفح.
                 </p>
               </div>
-              {ghStatus?.connected ? (
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-emerald-400 font-semibold">
-                    متصل: @{ghStatus.username}
-                  </span>
+              {ghStatus?.backendAvailable ? (
+                ghStatus.connected ? (
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-emerald-400 font-semibold">
+                      متصل: @{ghStatus.username}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={ghBusy}
+                      onClick={() =>
+                        void setupGitHubRepositories()
+                          .then(async (r) => {
+                            const next = { ...settingsDraft, githubRepo: r.filesRepo };
+                            setSettingsDraft(next);
+                            await saveStoreSettings(next);
+                            notify(`المستودعات جاهزة: ${r.filesRepo}`, 'success');
+                          })
+                          .catch((err) => notify(err.message, 'error'))
+                      }
+                      className="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold"
+                    >
+                      تهيئة المستودعات و Pages
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void disconnectGitHubOAuth().then(() => {
+                          void refreshGitHubStatus();
+                          notify('تم فصل حساب GitHub', 'info');
+                        })
+                      }
+                      className="px-3 py-1.5 rounded-lg border border-white/10 text-slate-400 hover:text-rose-400"
+                    >
+                      فصل
+                    </button>
+                  </div>
+                ) : (
                   <button
                     type="button"
                     disabled={ghBusy}
                     onClick={() =>
-                      void setupGitHubRepositories()
-                        .then(async (r) => {
-                          const next = { ...settingsDraft, githubRepo: r.filesRepo };
-                          setSettingsDraft(next);
-                          await saveStoreSettings(next);
-                          notify(`المستودعات جاهزة: ${r.filesRepo}`, 'success');
-                        })
-                        .catch((err) => notify(err.message, 'error'))
+                      void startGitHubOAuthPopup().catch((err) => notify(err.message, 'error'))
                     }
-                    className="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold"
+                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold shrink-0"
                   >
-                    تهيئة المستودعات و Pages
+                    {ghBusy ? 'جارٍ التجهيز...' : 'ربط GitHub عبر OAuth'}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void disconnectGitHubOAuth().then(() => {
-                        void refreshGitHubStatus();
-                        notify('تم فصل حساب GitHub', 'info');
-                      })
-                    }
-                    className="px-3 py-1.5 rounded-lg border border-white/10 text-slate-400 hover:text-rose-400"
-                  >
-                    فصل
-                  </button>
-                </div>
+                )
               ) : (
-                <button
-                  type="button"
-                  disabled={ghBusy}
-                  onClick={() =>
-                    void startGitHubOAuthPopup().catch((err) => notify(err.message, 'error'))
-                  }
-                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold shrink-0"
-                >
-                  {ghBusy ? 'جارٍ التجهيز...' : 'ربط GitHub عبر OAuth'}
-                </button>
+                <span className="px-3 py-1.5 rounded-lg border border-white/10 text-slate-400 text-[11px] shrink-0">
+                  وضع Static (GitHub Pages) — استخدم Worker أدناه
+                </span>
               )}
             </div>
 
-            {ghStatus && !ghStatus.configured && (
+            {ghStatus?.backendAvailable && !ghStatus.configured && (
               <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-2 text-amber-200">
                 <p className="font-bold">لإكمال تفعيل زر GitHub OAuth في هذا التطبيق:</p>
                 <p>

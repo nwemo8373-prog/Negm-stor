@@ -73,7 +73,7 @@ export function AppFormModal({
     try {
       const url = await uploadImageToSupabase(file, 'app-icons', slug || 'app', settings);
       setIconUrl(url);
-      notify('تم رفع الأيقونة إلى Supabase Storage', 'success');
+      notify('تم رفع الأيقونة وحفظ رابطها بنجاح', 'success');
     } catch (err) {
       notify(err instanceof Error ? err.message : 'فشل رفع الأيقونة', 'error');
     } finally {
@@ -90,7 +90,7 @@ export function AppFormModal({
         uploaded.push(url);
       }
       setScreenshots((prev) => [...prev, ...uploaded].slice(0, 10));
-      notify(`تم رفع ${uploaded.length} صور إلى Supabase`, 'success');
+      notify(`تم رفع ${uploaded.length} صور بنجاح`, 'success');
     } catch (err) {
       notify(err instanceof Error ? err.message : 'فشل رفع الصور', 'error');
     } finally {

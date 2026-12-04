@@ -4,9 +4,11 @@ compatibility_date = "2026-01-01"
 
 [vars]
 FIREBASE_PROJECT_ID = "gen-lang-client-0776019211"
+FIREBASE_DB_ID = "ai-studio-1be04242-d387-4f3b-9a38-0f23acaf3402"
 OWNER_EMAIL = "tiknegm@gmail.com"
-GITHUB_REPO = "your-username/negm-store-files"
-ALLOWED_ORIGINS = "https://your-username.github.io,http://localhost:3000"
+GITHUB_REPO = "nwemo8373-prog/negm-store-files"
+ALLOWED_ORIGINS = "https://nwemo8373-prog.github.io,http://localhost:3000"
+SITE_URL = "https://nwemo8373-prog.github.io/Negm-stor"
 
 # Configure encrypted secrets via Wrangler CLI (never commit secrets):
 # wrangler secret put GITHUB_TOKEN

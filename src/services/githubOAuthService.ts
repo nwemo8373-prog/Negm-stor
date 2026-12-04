@@ -1,6 +1,7 @@
 import { auth } from '../lib/firebase';
 
 export interface GitHubOAuthStatus {
+  backendAvailable: boolean;
   configured: boolean;
   connected: boolean;
   username?: string;
@@ -9,14 +10,24 @@ export interface GitHubOAuthStatus {
 }
 
 export async function getGitHubOAuthStatus(): Promise<GitHubOAuthStatus> {
+  const fallbackCallback = `${window.location.origin}/auth/callback`;
   try {
     const res = await fetch('/api/github/status', { credentials: 'include' });
-    if (!res.ok) {
-      return { configured: false, connected: false, callbackUrl: `${window.location.origin}/auth/callback` };
+    const ct = res.headers.get('content-type') || '';
+    if (!res.ok || !ct.includes('application/json')) {
+      return { backendAvailable: false, configured: false, connected: false, callbackUrl: fallbackCallback };
     }
-    return (await res.json()) as GitHubOAuthStatus;
+    const data = (await res.json()) as Partial<GitHubOAuthStatus>;
+    return {
+      backendAvailable: true,
+      configured: Boolean(data.configured),
+      connected: Boolean(data.connected),
+      username: data.username,
+      avatarUrl: data.avatarUrl,
+      callbackUrl: data.callbackUrl || fallbackCallback,
+    };
   } catch {
-    return { configured: false, connected: false, callbackUrl: `${window.location.origin}/auth/callback` };
+    return { backendAvailable: false, configured: false, connected: false, callbackUrl: fallbackCallback };
   }
 }
 
