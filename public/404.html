@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>جاري التوجيه — NEGM STORE</title>
+    <script>
+      (function () {
+        var path = window.location.pathname || '/';
+        var match = path.match(/^(.*?)\/share\/([^\/]+)\/?$/);
+        if (match) {
+          var base = match[1] || '';
+          var slug = match[2];
+          window.location.replace(window.location.origin + base + '/#/app/' + encodeURIComponent(slug));
+          return;
+        }
+        var repoMatch = path.match(/^(\/[^\/]+)\//);
+        var rootBase = repoMatch ? repoMatch[1] + '/' : '/';
+        window.location.replace(window.location.origin + rootBase);
+      })();
+    </script>
+  </head>
+  <body style="background:#06070B;color:#F8FAFC;font-family:sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;">
+    <p>جاري التوجيه إلى NEGM STORE...</p>
+  </body>
+</html>

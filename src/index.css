@@ -41,6 +41,78 @@
   -webkit-backdrop-filter: blur(16px);
 }
 
+@keyframes negmSpinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes negmSpinReverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes negmShockwave {
+  0% {
+    transform: scale(0.55);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.15);
+    opacity: 0;
+  }
+}
+
+@keyframes negmScanSweep {
+  0% {
+    transform: translateY(-120%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateY(420%);
+    opacity: 0;
+  }
+}
+
+@keyframes negmProgressFill {
+  0% {
+    width: 0%;
+  }
+  100% {
+    width: 100%;
+  }
+}
+
+.negm-spin-slow {
+  animation: negmSpinSlow 10s linear infinite;
+}
+
+.negm-spin-reverse {
+  animation: negmSpinReverse 7s linear infinite;
+}
+
+.negm-shockwave {
+  animation: negmShockwave 1.5s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.negm-scan-sweep {
+  animation: negmScanSweep 1.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.negm-progress-fill {
+  animation: negmProgressFill 2.0s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

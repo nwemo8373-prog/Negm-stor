@@ -12,7 +12,7 @@ export function DownloadModal({
   app: AppEntry | null;
   onClose: () => void;
 }) {
-  const { user, notify, t, addLocalDownload } = useStore();
+  const { user, notify, t, addLocalDownload, triggerInstallCelebration } = useStore();
   const [downloading, setDownloading] = useState(false);
 
   if (!app) return null;
@@ -44,6 +44,11 @@ export function DownloadModal({
       link.click();
       document.body.removeChild(link);
 
+      triggerInstallCelebration(
+        `جاري تحميل وتجهيز ${app.name}`,
+        `الإصدار v${app.version} · افتح ملف APK بعد انتهاء التحميل لتثبيته على جهاز Android.`,
+        app.iconUrl
+      );
       notify(`بدأ تحميل ${app.name} (v${app.version})`, 'success');
       onClose();
     } catch (err) {

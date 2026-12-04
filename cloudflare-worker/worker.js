@@ -150,6 +150,65 @@ export default {
       return json({ ok: true, service: 'negm-store-gateway' }, 200, request, env);
     }
 
+    if (url.pathname.startsWith('/share/') && request.method === 'GET') {
+      const slug = url.pathname.replace(/^\/share\//, '').replace(/\/+$/, '');
+      const safeSlug = slug.replace(/[^a-zA-Z0-9\-_]/g, '');
+      const siteRoot = (env.ALLOWED_ORIGINS || 'https://nwemo8373-prog.github.io/Negm-stor').split(',')[0].trim().replace(/\/+$/, '');
+      const targetUrl = `${siteRoot}/#/app/${encodeURIComponent(safeSlug)}`;
+      let title = 'NEGM STORE — متجر الألعاب وتطبيقات Android';
+      let desc = 'اكتشف وحمّل أحدث ألعاب وتطبيقات Android الموثقة على NEGM STORE.';
+      let icon = `${siteRoot}/og-negm-store.jpg`;
+
+      if (env.FIREBASE_PROJECT_ID && safeSlug) {
+        try {
+          const dbId = env.FIREBASE_DB_ID || '(default)';
+          const fsRes = await fetch(
+            `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+              env.FIREBASE_PROJECT_ID
+            )}/databases/${encodeURIComponent(dbId)}/documents:runQuery`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                structuredQuery: {
+                  from: [{ collectionId: 'apps' }],
+                  where: {
+                    compositeFilter: {
+                      op: 'AND',
+                      filters: [
+                        { fieldFilter: { field: { fieldPath: 'slug' }, op: 'EQUAL', value: { stringValue: safeSlug } } },
+                        { fieldFilter: { field: { fieldPath: 'status' }, op: 'EQUAL', value: { stringValue: 'published' } } },
+                      ],
+                    },
+                  },
+                  limit: 1,
+                },
+              }),
+            }
+          );
+          if (fsRes.ok) {
+            const rows = await fsRes.json();
+            const f = rows?.[0]?.document?.fields;
+            if (f) {
+              const name = f.name?.stringValue || safeSlug;
+              const ver = f.version?.stringValue ? ` v${f.version.stringValue}` : '';
+              title = `${name}${ver} — NEGM STORE`;
+              desc = f.shortDesc?.stringValue || desc;
+              icon = f.iconUrl?.stringValue || icon;
+            }
+          }
+        } catch {
+          // fallback to default store OG metadata
+        }
+      }
+
+      const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      return new Response(
+        `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><meta property="og:type" content="website"><meta property="og:site_name" content="NEGM STORE"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(icon)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${esc(icon)}"><meta http-equiv="refresh" content="0;url=${esc(targetUrl)}"><script>location.replace(${JSON.stringify(targetUrl)})</script></head><body style="background:#06070B;color:#fff;font-family:sans-serif;text-align:center;padding:40px;"><a href="${esc(targetUrl)}" style="color:#60A5FA;">فتح في NEGM STORE</a></body></html>`,
+        { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' } }
+      );
+    }
+
     try {
       await verifyFirebaseOwner(request, env);
     } catch (err) {

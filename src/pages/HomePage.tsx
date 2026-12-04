@@ -5,6 +5,7 @@ import {
   Gamepad2,
   Plus,
   Search,
+  Share2,
   Sparkles,
   Star,
   TrendingUp,
@@ -14,9 +15,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AdUnit } from '../components/AdUnit';
 import { AppCard } from '../components/AppCard';
 import { DownloadModal } from '../components/DownloadModal';
+import { ShareModal } from '../components/ShareModal';
 import { useStore } from '../contexts/StoreContext';
 import { getCategoryBanner, STORE_ASSETS } from '../lib/assets';
 import { DEFAULT_CATEGORIES } from '../lib/constants';
+import { searchApps } from '../lib/search';
 import type { AppEntry } from '../types/store';
 
 type DiscoveryTab =
@@ -33,9 +36,11 @@ export function HomePage() {
   const navigate = useNavigate();
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
   const [activeTab, setActiveTab] = useState<DiscoveryTab>('top-games');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [downloadTarget, setDownloadTarget] = useState<AppEntry | null>(null);
+  const [shareStoreOpen, setShareStoreOpen] = useState(false);
 
   const publishedApps = useMemo(
     () => apps.filter((a) => a.status === 'published'),
@@ -104,9 +109,15 @@ export function HomePage() {
     return publishedApps.filter((a) => a.categoryId === selectedCategory).slice(0, 6);
   }, [publishedApps, selectedCategory]);
 
+  const liveSearchMatches = useMemo(() => {
+    if (!searchQuery.trim()) return [];
+    return searchApps(publishedApps, searchQuery, effectiveCategories).slice(0, 5);
+  }, [effectiveCategories, publishedApps, searchQuery]);
+
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const q = searchQuery.trim();
+    setSearchFocused(false);
     navigate(q ? `/browse?q=${encodeURIComponent(q)}` : '/browse');
   };
 
@@ -144,24 +155,91 @@ export function HomePage() {
               </p>
             </div>
 
-            <form onSubmit={handleSearchSubmit} className="flex flex-col sm:flex-row gap-2.5">
-              <div className="relative flex-1">
-                <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none" />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={t.searchPlaceholder}
-                  className="w-full h-11 ps-10 pe-4 rounded-xl bg-black/60 negm-glass border border-white/15 text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
-                />
-              </div>
-              <button
-                type="submit"
-                className="h-11 px-6 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold transition-colors whitespace-nowrap shrink-0"
-              >
-                {lang === 'ar' ? 'بحث' : 'Search'}
-              </button>
-            </form>
+            <div className="relative">
+              <form onSubmit={handleSearchSubmit} className="flex flex-col sm:flex-row gap-2.5">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none" />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onFocus={() => setSearchFocused(true)}
+                    onBlur={() => window.setTimeout(() => setSearchFocused(false), 180)}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setSearchFocused(true);
+                    }}
+                    placeholder={t.searchPlaceholder}
+                    className="w-full h-11 ps-10 pe-4 rounded-xl bg-black/65 negm-glass border border-white/15 text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="h-11 px-6 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold transition-colors whitespace-nowrap shrink-0"
+                >
+                  {lang === 'ar' ? 'بحث' : 'Search'}
+                </button>
+              </form>
+
+              {searchFocused && searchQuery.trim().length > 0 && (
+                <div className="absolute inset-x-0 top-full mt-2 z-30 rounded-2xl border border-blue-500/35 bg-[#0C101B]/96 negm-glass shadow-2xl overflow-hidden">
+                  {liveSearchMatches.length === 0 ? (
+                    <div className="p-4 text-xs text-slate-400 text-center">
+                      لا توجد نتائج مطابقة داخل المتجر لـ «{searchQuery.trim()}»
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-white/8">
+                      {liveSearchMatches.map(({ app, matchReasonAr, matchReasonEn, snippet }) => (
+                        <button
+                          key={app.id}
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            setSearchFocused(false);
+                            navigate(`/app/${app.slug}`);
+                          }}
+                          className="w-full text-start p-3 hover:bg-blue-600/12 transition-colors flex items-center gap-3"
+                        >
+                          <img
+                            src={app.iconUrl || STORE_ASSETS.storeEmblem}
+                            alt={app.name}
+                            referrerPolicy="no-referrer"
+                            className="w-11 h-11 rounded-xl object-cover border border-white/10 shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-bold text-white truncate">{app.name}</span>
+                              <span className="text-[10px] font-semibold text-blue-300 bg-blue-500/15 px-1.5 py-0.5 rounded shrink-0">
+                                {lang === 'ar' ? matchReasonAr : matchReasonEn}
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-400 truncate mt-0.5">{snippet}</p>
+                          </div>
+                          {app.screenshots[0] && (
+                            <img
+                              src={app.screenshots[0]}
+                              alt={`${app.name} preview`}
+                              referrerPolicy="no-referrer"
+                              className="hidden sm:block w-20 h-11 rounded-lg object-cover border border-white/15 shrink-0"
+                            />
+                          )}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          setSearchFocused(false);
+                          navigate(`/browse?q=${encodeURIComponent(searchQuery.trim())}`);
+                        }}
+                        className="w-full py-2.5 px-4 text-xs font-bold text-blue-400 hover:bg-blue-600/10 text-center"
+                      >
+                        عرض جميع نتائج البحث عن «{searchQuery.trim()}»
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link
@@ -177,6 +255,14 @@ export function HomePage() {
               >
                 <span>{t.browseApps}</span>
               </Link>
+              <button
+                type="button"
+                onClick={() => setShareStoreOpen(true)}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 text-xs font-semibold border border-blue-500/35 transition-colors"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span>مشاركة المتجر</span>
+              </button>
             </div>
           </div>
         </section>
@@ -435,6 +521,7 @@ export function HomePage() {
       </div>
 
       <DownloadModal app={downloadTarget} onClose={() => setDownloadTarget(null)} />
+      <ShareModal open={shareStoreOpen} onClose={() => setShareStoreOpen(false)} />
     </div>
   );
 }

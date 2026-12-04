@@ -1,7 +1,5 @@
 import {
   Award,
-  Check,
-  Copy,
   Download,
   Edit2,
   Flag,
@@ -22,6 +20,7 @@ import { Link, useParams } from 'react-router-dom';
 import { AdUnit } from '../components/AdUnit';
 import { AppCard } from '../components/AppCard';
 import { DownloadModal } from '../components/DownloadModal';
+import { ShareModal, buildPublicShareUrl } from '../components/ShareModal';
 import { useStore } from '../contexts/StoreContext';
 import { formatBytes, formatCount, isSafeHttpUrl } from '../lib/constants';
 import {
@@ -72,14 +71,63 @@ export function AppDetailPage() {
   const [downloadTarget, setDownloadTarget] = useState<AppEntry | null>(null);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (!app) return;
     markAppViewed(app.id);
-    document.title = `${app.name} v${app.version} — NEGM STORE`;
-    const metaDesc = document.querySelector('meta[name="description"]');
-    if (metaDesc) metaDesc.setAttribute('content', app.shortDesc);
+    const appTitle = `${app.name} v${app.version} — NEGM STORE`;
+    const appDesc = `${app.shortDesc} · ${app.developer} · Android ${app.minAndroid}+`;
+    const appIcon = app.iconUrl || new URL('./og-negm-store.jpg', window.location.href).toString();
+    const shareUrl = buildPublicShareUrl(app);
+
+    document.title = appTitle;
+
+    const setMeta = (selector: string, val: string) => {
+      const el = document.querySelector(selector);
+      if (el) el.setAttribute('content', val);
+    };
+
+    setMeta('meta[name="description"]', appDesc);
+    setMeta('meta[property="og:title"]', appTitle);
+    setMeta('meta[property="og:description"]', appDesc);
+    setMeta('meta[property="og:image"]', appIcon);
+    setMeta('meta[property="og:url"]', shareUrl);
+    setMeta('meta[name="twitter:title"]', appTitle);
+    setMeta('meta[name="twitter:description"]', appDesc);
+    setMeta('meta[name="twitter:image"]', appIcon);
+
+    const existingLd = document.getElementById('negm-app-jsonld');
+    if (existingLd) existingLd.remove();
+    const ld = document.createElement('script');
+    ld.id = 'negm-app-jsonld';
+    ld.type = 'application/ld+json';
+    ld.textContent = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareApplication',
+      name: app.name,
+      operatingSystem: 'Android',
+      applicationCategory: app.type === 'game' ? 'GameApplication' : 'MobileApplication',
+      softwareVersion: app.version,
+      description: app.shortDesc || app.fullDesc,
+      image: appIcon,
+      screenshot: app.screenshots,
+      url: shareUrl,
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      ...(app.ratingCount > 0
+        ? {
+            aggregateRating: {
+              '@type': 'AggregateRating',
+              ratingValue: Number((app.ratingSum / app.ratingCount).toFixed(1)),
+              ratingCount: app.ratingCount,
+            },
+          }
+        : {}),
+    });
+    document.head.appendChild(ld);
+
+    return () => {
+      document.getElementById('negm-app-jsonld')?.remove();
+    };
   }, [app, markAppViewed]);
 
   useEffect(() => {
@@ -155,8 +203,6 @@ export function AppDetailPage() {
 
   const avgUserRating = app.ratingCount > 0 ? app.ratingSum / app.ratingCount : 0;
   const isFavorited = userProfile?.favorites.includes(app.id) || false;
-  const shareUrl = `${window.location.origin}${window.location.pathname}#/app/${app.slug}`;
-  const shareText = `${app.name} (v${app.version}) على NEGM STORE — ${app.shortDesc}`;
 
   const handleToggleLike = async () => {
     if (!user) {
@@ -207,25 +253,6 @@ export function AppDetailPage() {
       notify('تم تعديل التعليق', 'success');
     } catch (err) {
       notify(err instanceof Error ? err.message : 'تعذر تعديل التعليق', 'error');
-    }
-  };
-
-  const handleCopyLink = async () => {
-    await navigator.clipboard.writeText(shareUrl);
-    setCopied(true);
-    notify('تم نسخ رابط التطبيق', 'success');
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const handleNativeShare = async () => {
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: app.name, text: shareText, url: shareUrl });
-      } catch {
-        // user cancelled
-      }
-    } else {
-      setShareOpen((prev) => !prev);
     }
   };
 
@@ -320,63 +347,16 @@ export function AppDetailPage() {
               <Heart className={`w-4 h-4 ${isFavorited ? 'fill-rose-500' : ''}`} />
             </button>
 
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setShareOpen((prev) => !prev)}
-                className="p-3 rounded-xl border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/6"
-                aria-label="مشاركة"
-                title="مشاركة"
-              >
-                <Share2 className="w-4 h-4" />
-              </button>
-
-              {shareOpen && (
-                <div className="absolute end-0 mt-2 w-60 rounded-xl border border-slate-200 dark:border-white/12 bg-white dark:bg-[#161B29] shadow-xl p-2 z-30 space-y-1 text-xs">
-                  <a
-                    href={`https://wa.me/?text=${encodeURIComponent(`${shareText}\n${shareUrl}`)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-white/8 text-slate-700 dark:text-slate-200"
-                  >
-                    مشاركة عبر WhatsApp
-                  </a>
-                  <a
-                    href={`https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareText)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-white/8 text-slate-700 dark:text-slate-200"
-                  >
-                    مشاركة عبر Telegram
-                  </a>
-                  <a
-                    href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-white/8 text-slate-700 dark:text-slate-200"
-                  >
-                    مشاركة عبر Facebook
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyLink()}
-                    className="w-full text-start px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-white/8 text-slate-700 dark:text-slate-200 flex items-center justify-between"
-                  >
-                    <span>نسخ الرابط</span>
-                    {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                  </button>
-                  {typeof navigator.share === 'function' && (
-                    <button
-                      type="button"
-                      onClick={() => void handleNativeShare()}
-                      className="w-full text-start px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-white/8 text-blue-500 font-semibold"
-                    >
-                      مشاركة النظام (الهاتف)
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
+            <button
+              type="button"
+              onClick={() => setShareOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-3 rounded-xl border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/6 text-xs font-semibold transition-colors"
+              aria-label="مشاركة التطبيق"
+              title="مشاركة التطبيق"
+            >
+              <Share2 className="w-4 h-4 text-blue-500" />
+              <span>مشاركة</span>
+            </button>
 
             <Link
               to={`/report?app=${encodeURIComponent(app.slug)}`}
@@ -857,6 +837,7 @@ export function AppDetailPage() {
       )}
 
       <DownloadModal app={downloadTarget} onClose={() => setDownloadTarget(null)} />
+      <ShareModal open={shareOpen} onClose={() => setShareOpen(false)} app={app} />
     </div>
   );
 }

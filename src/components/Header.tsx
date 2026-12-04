@@ -1,13 +1,16 @@
-import { LogOut, Menu, Shield, User as UserIcon, X } from 'lucide-react';
+import { LogOut, Menu, Share2, Shield, User as UserIcon, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useStore } from '../contexts/StoreContext';
 import { STORE_ASSETS } from '../lib/assets';
+import { PWAHeaderActions } from './InstallAndNotifyBanner';
+import { ShareModal } from './ShareModal';
 
 export function Header() {
   const { user, isOwner, authLoading, signInWithGoogle, logout, t } = useStore();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [shareStoreOpen, setShareStoreOpen] = useState(false);
 
   const navItems = [
     { to: '/', label: t.navHome },
@@ -56,7 +59,18 @@ export function Header() {
         </nav>
 
         {/* Zone 3: Primary Action */}
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
+          <PWAHeaderActions />
+          <button
+            type="button"
+            onClick={() => setShareStoreOpen(true)}
+            className="p-2 rounded-lg border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/6 transition-colors"
+            title="مشاركة رابط NEGM STORE"
+            aria-label="مشاركة رابط المتجر"
+          >
+            <Share2 className="w-4 h-4" />
+          </button>
+
           {authLoading ? (
             <div className="h-9 w-28 rounded-lg bg-slate-200 dark:bg-white/10 animate-pulse" />
           ) : user ? (
@@ -149,6 +163,8 @@ export function Header() {
           )}
         </div>
       )}
+
+      <ShareModal open={shareStoreOpen} onClose={() => setShareStoreOpen(false)} />
     </header>
   );
 }

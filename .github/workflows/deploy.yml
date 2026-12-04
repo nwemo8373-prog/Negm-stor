@@ -18,44 +18,85 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: web
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
+
+      - name: Detect web project directory
+        id: detect
+        run: |
+          if [ -f "package.json" ] && [ -f "index.html" ]; then
+            APP_DIR="."
+          elif [ -f "web/package.json" ] && [ -f "web/index.html" ]; then
+            APP_DIR="web"
+          else
+            echo "Error: Could not find package.json and index.html in repository root or web/." >&2
+            exit 1
+          fi
+          if [ "$APP_DIR" = "." ]; then
+            DIST_PATH="dist"
+          else
+            DIST_PATH="${APP_DIR}/dist"
+          fi
+          echo "app_dir=$APP_DIR" >> "$GITHUB_OUTPUT"
+          echo "dist_path=$DIST_PATH" >> "$GITHUB_OUTPUT"
+          echo "Detected web project in: $APP_DIR (dist: $DIST_PATH)"
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
-          node-version: 20
+          node-version: '24'
+
+      - name: Configure Pages
+        id: pages
+        uses: actions/configure-pages@v5
 
       - name: Install dependencies
+        working-directory: ${{ steps.detect.outputs.app_dir }}
         run: |
-          if [ -f "package-lock.json" ]; then
+          if [ -f "package-lock.json" ] || [ -f "npm-shrinkwrap.json" ]; then
             npm ci
           else
-            npm install
+            npm install --no-audit --no-fund
           fi
 
       - name: Configure Vite base path for GitHub Pages
+        working-directory: ${{ steps.detect.outputs.app_dir }}
         run: |
           REPO_NAME="${GITHUB_REPOSITORY#*/}"
-          if [ -f "public/CNAME" ] || [ "$REPO_NAME" = "${GITHUB_REPOSITORY_OWNER}.github.io" ]; then
-            echo "VITE_BASE_PATH=/" >> "$GITHUB_ENV"
+          PAGES_BASE="${{ steps.pages.outputs.base_path }}"
+          PAGES_ORIGIN="${{ steps.pages.outputs.origin }}"
+          if [ -n "$PAGES_BASE" ]; then
+            BASE_PATH="${PAGES_BASE%/}/"
+          elif [ -f "public/CNAME" ] || [ "$REPO_NAME" = "${GITHUB_REPOSITORY_OWNER}.github.io" ]; then
+            BASE_PATH="/"
+          elif [ -n "$PAGES_ORIGIN" ] && [[ "$PAGES_ORIGIN" != *.github.io ]]; then
+            BASE_PATH="/"
           else
-            echo "VITE_BASE_PATH=/${REPO_NAME}/" >> "$GITHUB_ENV"
+            BASE_PATH="/${REPO_NAME}/"
           fi
+          echo "VITE_BASE_PATH=$BASE_PATH" >> "$GITHUB_ENV"
+          echo "SITE_ORIGIN=${PAGES_ORIGIN:-https://${GITHUB_REPOSITORY_OWNER}.github.io}" >> "$GITHUB_ENV"
+          echo "Using Vite base path: $BASE_PATH"
 
       - name: Build static site
+        working-directory: ${{ steps.detect.outputs.app_dir }}
+        env:
+          VITE_OWNER_EMAIL: ${{ vars.VITE_OWNER_EMAIL }}
+          VITE_OWNER_UID: ${{ vars.VITE_OWNER_UID }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_WORKER_URL: ${{ vars.VITE_WORKER_URL }}
+          VITE_GITHUB_RELEASES_REPO: ${{ vars.VITE_GITHUB_RELEASES_REPO }}
+          VITE_LARGE_APK_RELAY_URL: ${{ vars.VITE_LARGE_APK_RELAY_URL }}
         run: |
           npm run build
           touch dist/.nojekyll
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v4
         with:
-          path: web/dist
+          path: ${{ steps.detect.outputs.dist_path }}
 
   deploy:
     environment:
@@ -66,4 +107,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

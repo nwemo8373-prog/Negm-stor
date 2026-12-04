@@ -1,5 +1,7 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import { useAppNotifications } from '../hooks/useAppNotifications';
+import { usePWAInstall } from '../hooks/usePWAInstall';
 import { auth, googleProvider } from '../lib/firebase';
 import { COPY } from '../lib/constants';
 import {
@@ -25,6 +27,12 @@ import type {
   Tutorial,
   UserProfile,
 } from '../types/store';
+
+interface InstallCelebrationState {
+  title: string;
+  subtitle: string;
+  iconUrl?: string;
+}
 
 interface StoreContextValue {
   user: User | null;
@@ -53,6 +61,11 @@ interface StoreContextValue {
   notify: (text: string, type?: ToastMessage['type']) => void;
   dismissToast: (id: string) => void;
   isOnline: boolean;
+  pwa: ReturnType<typeof usePWAInstall>;
+  notifications: ReturnType<typeof useAppNotifications>;
+  installCelebration: InstallCelebrationState | null;
+  triggerInstallCelebration: (title: string, subtitle: string, iconUrl?: string) => void;
+  dismissInstallCelebration: () => void;
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null);
@@ -89,6 +102,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [isOnline, setIsOnline] = useState<boolean>(navigator.onLine);
+  const [installCelebration, setInstallCelebration] = useState<InstallCelebrationState | null>(null);
+
+  const pwa = usePWAInstall();
+  const notifications = useAppNotifications();
+  const knownPublishedIdsRef = useRef<Set<string> | null>(null);
+  const notifyNewAppRef = useRef(notifications.notifyNewApp);
+  notifyNewAppRef.current = notifications.notifyNewApp;
 
   const [recentlyViewed, setRecentlyViewed] = useState<string[]>(() => {
     try {
@@ -117,6 +137,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((item) => item.id !== id));
   }, []);
+
+  const triggerInstallCelebration = useCallback(
+    (title: string, subtitle: string, iconUrl?: string) => {
+      setInstallCelebration({ title, subtitle, iconUrl });
+    },
+    []
+  );
+
+  const dismissInstallCelebration = useCallback(() => {
+    setInstallCelebration(null);
+    pwa.clearJustInstalled();
+  }, [pwa]);
+
+  useEffect(() => {
+    if (pwa.justInstalled) {
+      setInstallCelebration({
+        title: 'تم تثبيت NEGM STORE بنجاح',
+        subtitle: 'أصبح المتجر مثبتاً على خلفية جهازك للوصول الفوري بملء الشاشة.',
+      });
+    }
+  }, [pwa.justInstalled]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -172,7 +213,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (authLoading) return;
     setCatalogLoading(true);
+    knownPublishedIdsRef.current = null;
     const unsubApps = subscribeApps(isOwner, (list) => {
+      const currentPublished = list.filter((item) => item.status === 'published');
+      if (knownPublishedIdsRef.current === null) {
+        knownPublishedIdsRef.current = new Set(currentPublished.map((item) => item.id));
+      } else {
+        for (const item of currentPublished) {
+          if (!knownPublishedIdsRef.current.has(item.id)) {
+            knownPublishedIdsRef.current.add(item.id);
+            void notifyNewAppRef.current(item);
+          }
+        }
+      }
       setApps(list);
       setCatalogLoading(false);
     });
@@ -317,6 +370,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         notify,
         dismissToast,
         isOnline,
+        pwa,
+        notifications,
+        installCelebration,
+        triggerInstallCelebration,
+        dismissInstallCelebration,
       }}
     >
       {children}
