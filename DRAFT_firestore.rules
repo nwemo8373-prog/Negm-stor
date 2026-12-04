@@ -1,0 +1,580 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Bootstrapped connection check endpoint
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // --- Global Hardened Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwnerEmail() {
+      return isVerifiedUser() && request.auth.token.email == 'tiknegm@gmail.com';
+    }
+
+    function isAdmin() {
+      return isOwnerEmail() || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalUrl(val, maxLen) {
+      return val is string && val.size() <= maxLen && (val == '' || val.matches('^https?://.*'));
+    }
+
+    function isValidSlug(val) {
+      return val is string && val.size() >= 2 && val.size() <= 100 && val.matches('^[a-z0-9\\-]+$');
+    }
+
+    // --- Validation Blueprints ---
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'addedBy', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'addedBy', 'createdAt']) &&
+        isValidId(data.uid) &&
+        isValidString(data.email, 3, 200) &&
+        isValidId(data.addedBy) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'favorites', 'followedCategories', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'favorites', 'followedCategories', 'createdAt', 'updatedAt']) &&
+        data.uid == userId &&
+        isValidId(data.uid) &&
+        isValidString(data.displayName, 1, 100) &&
+        (!('photoURL' in data) || isValidOptionalUrl(data.photoURL, 1000)) &&
+        data.favorites is list &&
+        data.favorites.size() <= 100 &&
+        (data.favorites.size() == 0 || isValidId(data.favorites[0])) &&
+        data.followedCategories is list &&
+        data.followedCategories.size() <= 30 &&
+        (data.followedCategories.size() == 0 || isValidId(data.followedCategories[0])) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'updatedAt']) &&
+        data.uid == userId &&
+        isValidId(data.uid) &&
+        isValidString(data.email, 3, 200) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['id', 'nameAr', 'nameEn', 'type', 'order', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'nameAr', 'nameEn', 'type', 'imageUrl', 'order', 'createdAt', 'updatedAt']) &&
+        isValidSlug(data.id) &&
+        isValidString(data.nameAr, 1, 80) &&
+        isValidString(data.nameEn, 1, 80) &&
+        data.type in ['game', 'app', 'both'] &&
+        (!('imageUrl' in data) || isValidOptionalUrl(data.imageUrl, 1500)) &&
+        data.order is number &&
+        data.order >= 0 && data.order <= 1000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidApp(data) {
+      return data.keys().hasAll([
+          'slug', 'name', 'shortDesc', 'fullDesc', 'developer', 'type', 'categoryId',
+          'iconUrl', 'screenshots', 'version', 'fileSizeBytes', 'minAndroid', 'releaseDate',
+          'status', 'featured', 'popular', 'editorPick', 'editorialRating', 'keywords',
+          'downloadsCount', 'likesCount', 'ratingSum', 'ratingCount',
+          'star1', 'star2', 'star3', 'star4', 'star5', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'slug', 'name', 'shortDesc', 'fullDesc', 'features', 'developer', 'type', 'categoryId',
+          'iconUrl', 'coverUrl', 'screenshots', 'videoUrl', 'apkUrl', 'releaseTag', 'releaseUrl',
+          'externalUrl', 'version', 'fileSizeBytes', 'sha256', 'minAndroid', 'releaseDate',
+          'status', 'featured', 'popular', 'editorPick', 'editorialRating', 'editorialBadge',
+          'keywords', 'downloadsCount', 'likesCount', 'ratingSum', 'ratingCount',
+          'star1', 'star2', 'star3', 'star4', 'star5', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidSlug(data.slug) &&
+        isValidString(data.name, 1, 120) &&
+        isValidString(data.shortDesc, 1, 280) &&
+        isValidString(data.fullDesc, 1, 10000) &&
+        (!('features' in data) || (data.features is list && data.features.size() <= 20 && (data.features.size() == 0 || isValidString(data.features[0], 1, 200)))) &&
+        isValidString(data.developer, 1, 120) &&
+        data.type in ['game', 'app'] &&
+        isValidSlug(data.categoryId) &&
+        isValidOptionalUrl(data.iconUrl, 1500) &&
+        (!('coverUrl' in data) || isValidOptionalUrl(data.coverUrl, 1500)) &&
+        data.screenshots is list &&
+        data.screenshots.size() <= 10 &&
+        (data.screenshots.size() == 0 || isValidOptionalUrl(data.screenshots[0], 1500)) &&
+        (!('videoUrl' in data) || isValidOptionalUrl(data.videoUrl, 1500)) &&
+        (!('apkUrl' in data) || isValidOptionalUrl(data.apkUrl, 1500)) &&
+        (!('releaseTag' in data) || isValidString(data.releaseTag, 0, 120)) &&
+        (!('releaseUrl' in data) || isValidOptionalUrl(data.releaseUrl, 1500)) &&
+        (!('externalUrl' in data) || isValidOptionalUrl(data.externalUrl, 1500)) &&
+        isValidString(data.version, 1, 40) &&
+        data.fileSizeBytes is number && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 2147483648 &&
+        (!('sha256' in data) || isValidString(data.sha256, 0, 128)) &&
+        isValidString(data.minAndroid, 1, 30) &&
+        isValidString(data.releaseDate, 1, 40) &&
+        data.status in ['published', 'draft'] &&
+        data.featured is bool &&
+        data.popular is bool &&
+        data.editorPick is bool &&
+        data.editorialRating is number && data.editorialRating >= 0 && data.editorialRating <= 5 &&
+        (!('editorialBadge' in data) || isValidString(data.editorialBadge, 0, 60)) &&
+        data.keywords is list &&
+        data.keywords.size() <= 15 &&
+        (data.keywords.size() == 0 || isValidString(data.keywords[0], 1, 50)) &&
+        data.downloadsCount is number && data.downloadsCount >= 0 &&
+        data.likesCount is number && data.likesCount >= 0 &&
+        data.ratingSum is number && data.ratingSum >= 0 &&
+        data.ratingCount is number && data.ratingCount >= 0 &&
+        data.star1 is number && data.star1 >= 0 &&
+        data.star2 is number && data.star2 >= 0 &&
+        data.star3 is number && data.star3 >= 0 &&
+        data.star4 is number && data.star4 >= 0 &&
+        data.star5 is number && data.star5 >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAppRelease(data, appId) {
+      return data.keys().hasAll(['appId', 'version', 'tag', 'assetUrl', 'releaseUrl', 'fileSizeBytes', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['appId', 'version', 'tag', 'assetUrl', 'releaseUrl', 'fileSizeBytes', 'sha256', 'notes', 'status', 'createdAt']) &&
+        data.appId == appId &&
+        isValidString(data.version, 1, 40) &&
+        isValidString(data.tag, 1, 120) &&
+        isValidOptionalUrl(data.assetUrl, 1500) &&
+        isValidOptionalUrl(data.releaseUrl, 1500) &&
+        data.fileSizeBytes is number && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 2147483648 &&
+        (!('sha256' in data) || isValidString(data.sha256, 0, 128)) &&
+        (!('notes' in data) || isValidString(data.notes, 0, 2000)) &&
+        data.status in ['published', 'draft'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidComment(data, appId) {
+      return data.keys().hasAll(['appId', 'uid', 'authorName', 'text', 'status', 'reported', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['appId', 'uid', 'authorName', 'authorPhoto', 'text', 'ownerReply', 'ownerReplyAt', 'status', 'reported', 'createdAt', 'updatedAt']) &&
+        data.appId == appId &&
+        isValidId(data.uid) &&
+        isValidString(data.authorName, 1, 100) &&
+        (!('authorPhoto' in data) || isValidOptionalUrl(data.authorPhoto, 1000)) &&
+        isValidString(data.text, 1, 1500) &&
+        (!('ownerReply' in data) || isValidString(data.ownerReply, 0, 1500)) &&
+        (!('ownerReplyAt' in data) || data.ownerReplyAt is timestamp) &&
+        data.status in ['visible', 'hidden'] &&
+        data.reported is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLike(data, appId, userId) {
+      return data.keys().hasAll(['appId', 'uid', 'createdAt']) &&
+        data.keys().hasOnly(['appId', 'uid', 'createdAt']) &&
+        data.appId == appId &&
+        data.uid == userId &&
+        isValidId(data.uid) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidRating(data, appId, userId) {
+      return data.keys().hasAll(['appId', 'uid', 'stars', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['appId', 'uid', 'stars', 'createdAt', 'updatedAt']) &&
+        data.appId == appId &&
+        data.uid == userId &&
+        isValidId(data.uid) &&
+        data.stars is int && data.stars >= 1 && data.stars <= 5 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDownload(data, appId, userId) {
+      return data.keys().hasAll(['appId', 'appName', 'uid', 'version', 'createdAt']) &&
+        data.keys().hasOnly(['appId', 'appName', 'uid', 'version', 'createdAt']) &&
+        data.appId == appId &&
+        isValidString(data.appName, 1, 120) &&
+        data.uid == userId &&
+        isValidId(data.uid) &&
+        isValidString(data.version, 1, 40) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidTutorial(data) {
+      return data.keys().hasAll(['slug', 'title', 'images', 'steps', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['slug', 'title', 'coverImage', 'images', 'steps', 'videoUrl', 'linkedAppId', 'status', 'createdAt', 'updatedAt']) &&
+        isValidSlug(data.slug) &&
+        isValidString(data.title, 1, 160) &&
+        (!('coverImage' in data) || isValidOptionalUrl(data.coverImage, 1500)) &&
+        data.images is list && data.images.size() <= 15 &&
+        (data.images.size() == 0 || isValidOptionalUrl(data.images[0], 1500)) &&
+        data.steps is list && data.steps.size() <= 30 &&
+        (data.steps.size() == 0 || isValidString(data.steps[0], 1, 2000)) &&
+        (!('videoUrl' in data) || isValidOptionalUrl(data.videoUrl, 1500)) &&
+        (!('linkedAppId' in data) || isValidString(data.linkedAppId, 0, 100)) &&
+        data.status in ['published', 'draft'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll(['targetType', 'uid', 'senderName', 'reason', 'details', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['targetType', 'targetId', 'appSlug', 'uid', 'senderName', 'reason', 'details', 'status', 'createdAt', 'updatedAt']) &&
+        data.targetType in ['app', 'comment', 'contact'] &&
+        (!('targetId' in data) || isValidString(data.targetId, 0, 150)) &&
+        (!('appSlug' in data) || isValidString(data.appSlug, 0, 120)) &&
+        isValidId(data.uid) &&
+        isValidString(data.senderName, 1, 100) &&
+        isValidString(data.reason, 1, 160) &&
+        isValidString(data.details, 1, 2000) &&
+        data.status in ['open', 'resolved', 'dismissed'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStoreSettings(data) {
+      return data.keys().hasAll(['storeName', 'adsEnabled', 'hiddenAdRoutes', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'storeName', 'adsensePublisherId', 'adsEnabled', 'adSlotHomeBanner', 'adSlotAppPage',
+          'hiddenAdRoutes', 'supabaseUrl', 'supabaseAnonKey', 'workerUrl', 'githubRepo',
+          'supportEmail', 'updatedAt'
+        ]) &&
+        isValidString(data.storeName, 1, 80) &&
+        (!('adsensePublisherId' in data) || isValidString(data.adsensePublisherId, 0, 60)) &&
+        data.adsEnabled is bool &&
+        (!('adSlotHomeBanner' in data) || isValidString(data.adSlotHomeBanner, 0, 60)) &&
+        (!('adSlotAppPage' in data) || isValidString(data.adSlotAppPage, 0, 60)) &&
+        data.hiddenAdRoutes is list && data.hiddenAdRoutes.size() <= 20 &&
+        (data.hiddenAdRoutes.size() == 0 || isValidString(data.hiddenAdRoutes[0], 1, 100)) &&
+        (!('supabaseUrl' in data) || isValidOptionalUrl(data.supabaseUrl, 500)) &&
+        (!('supabaseAnonKey' in data) || isValidString(data.supabaseAnonKey, 0, 1000)) &&
+        (!('workerUrl' in data) || isValidOptionalUrl(data.workerUrl, 500)) &&
+        (!('githubRepo' in data) || isValidString(data.githubRepo, 0, 200)) &&
+        (!('supportEmail' in data) || isValidString(data.supportEmail, 0, 200)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminLog(data) {
+      return data.keys().hasAll(['adminUid', 'action', 'targetType', 'targetId', 'summary', 'createdAt']) &&
+        data.keys().hasOnly(['adminUid', 'action', 'targetType', 'targetId', 'summary', 'createdAt']) &&
+        isValidId(data.adminUid) &&
+        isValidString(data.action, 1, 80) &&
+        isValidString(data.targetType, 1, 40) &&
+        isValidString(data.targetId, 1, 120) &&
+        isValidString(data.summary, 1, 500) &&
+        data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Admins registry
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isOwnerEmail();
+      allow create: if isValidId(adminId) && isAdmin() && isValidAdminUser(incoming()) && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(adminId) && isAdmin() && adminId != request.auth.uid;
+    }
+
+    // Public-safe user profiles (no PII)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isOwnerEmail();
+      allow create: if isValidId(userId) && isOwner(userId) && isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isOwner(userId) && isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'favorites', 'followedCategories', 'updatedAt']);
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // Isolated PII
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwnerEmail() || isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(docId) && docId == 'info' && isOwner(userId) &&
+          isValidUserPrivateInfo(incoming(), userId) && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(docId) && docId == 'info' && isOwner(userId) &&
+          isValidUserPrivateInfo(incoming(), userId) && incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(docId) && isAdmin();
+      }
+    }
+
+    // Categories
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+      allow create: if isValidId(categoryId) && isAdmin() && isValidCategory(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(categoryId) && isAdmin() && isValidCategory(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['nameAr', 'nameEn', 'type', 'imageUrl', 'order', 'updatedAt']);
+      allow delete: if isValidId(categoryId) && isAdmin();
+    }
+
+    // Helper for rating star bucket updates
+    function isValidStarDelta(oldData, newData, oldStar, newStar) {
+      let s1Delta = (newStar == 1 ? 1 : 0) - (oldStar == 1 ? 1 : 0);
+      let s2Delta = (newStar == 2 ? 1 : 0) - (oldStar == 2 ? 1 : 0);
+      let s3Delta = (newStar == 3 ? 1 : 0) - (oldStar == 3 ? 1 : 0);
+      let s4Delta = (newStar == 4 ? 1 : 0) - (oldStar == 4 ? 1 : 0);
+      let s5Delta = (newStar == 5 ? 1 : 0) - (oldStar == 5 ? 1 : 0);
+      return newData.star1 == oldData.star1 + s1Delta &&
+        newData.star2 == oldData.star2 + s2Delta &&
+        newData.star3 == oldData.star3 + s3Delta &&
+        newData.star4 == oldData.star4 + s4Delta &&
+        newData.star5 == oldData.star5 + s5Delta;
+    }
+
+    // Apps & Games Catalog
+    match /apps/{appId} {
+      allow get: if isValidId(appId) && (existing().status == 'published' || isAdmin());
+      allow list: if existing().status == 'published' || isOwnerEmail();
+
+      allow create: if isValidId(appId) && isAdmin() && isValidApp(incoming()) &&
+        exists(/databases/$(database)/documents/categories/$(incoming().categoryId)) &&
+        incoming().downloadsCount == 0 &&
+        incoming().likesCount == 0 &&
+        incoming().ratingSum == 0 &&
+        incoming().ratingCount == 0 &&
+        incoming().star1 == 0 && incoming().star2 == 0 && incoming().star3 == 0 && incoming().star4 == 0 && incoming().star5 == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(appId) && isVerifiedUser() && isValidApp(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Tier 1: Store Owner full update
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'slug', 'name', 'shortDesc', 'fullDesc', 'features', 'developer', 'type', 'categoryId',
+              'iconUrl', 'coverUrl', 'screenshots', 'videoUrl', 'apkUrl', 'releaseTag', 'releaseUrl',
+              'externalUrl', 'version', 'fileSizeBytes', 'sha256', 'minAndroid', 'releaseDate',
+              'status', 'featured', 'popular', 'editorPick', 'editorialRating', 'editorialBadge',
+              'keywords', 'updatedAt'
+            ])) ||
+          // Tier 2A: User atomic Like
+          (existing().status == 'published' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+            incoming().likesCount == existing().likesCount + 1 &&
+            !exists(/databases/$(database)/documents/apps/$(appId)/likes/$(request.auth.uid)) &&
+            existsAfter(/databases/$(database)/documents/apps/$(appId)/likes/$(request.auth.uid))) ||
+          // Tier 2B: User atomic Unlike
+          (existing().status == 'published' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+            incoming().likesCount == existing().likesCount - 1 &&
+            exists(/databases/$(database)/documents/apps/$(appId)/likes/$(request.auth.uid)) &&
+            !existsAfter(/databases/$(database)/documents/apps/$(appId)/likes/$(request.auth.uid))) ||
+          // Tier 2C: User atomic New Rating
+          (existing().status == 'published' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['ratingSum', 'ratingCount', 'star1', 'star2', 'star3', 'star4', 'star5', 'updatedAt']) &&
+            incoming().ratingCount == existing().ratingCount + 1 &&
+            !exists(/databases/$(database)/documents/apps/$(appId)/ratings/$(request.auth.uid)) &&
+            existsAfter(/databases/$(database)/documents/apps/$(appId)/ratings/$(request.auth.uid)) &&
+            incoming().ratingSum == existing().ratingSum + getAfter(/databases/$(database)/documents/apps/$(appId)/ratings/$(request.auth.uid)).data.stars &&
+            isValidStarDelta(existing(), incoming(), 0, getAfter(/databases/$(database)/documents/apps/$(appId)/ratings/$(request.auth.uid)).data.stars)) ||
+          // Tier 2D: User atomic Update Rating
+          (existing().status == 'published' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['ratingSum', 'ratingCount', 'star1', 'star2', 'star3', 'star4', 'star5', 'updatedAt']) &&
+            incoming().ratingCount == existing().ratingCount &&
+            exists(/databases/$(database)/documents/apps/$(appId)/ratings/$(request.auth.uid)) &&
+            existsAfter(/databases/$(database)/documents/apps/$(appId)/ratings/$(request.auth.uid)) &&
+            incoming().ratingSum == existing().ratingSum + getAfter(/databases/$(database)/documents/apps/$(appId)/ratings/$(request.auth.uid)).data.stars - get(/databases/$(database)/documents/apps/$(appId)/ratings/$(request.auth.uid)).data.stars &&
+            isValidStarDelta(existing(), incoming(), get(/databases/$(database)/documents/apps/$(appId)/ratings/$(request.auth.uid)).data.stars, getAfter(/databases/$(database)/documents/apps/$(appId)/ratings/$(request.auth.uid)).data.stars)) ||
+          // Tier 2E: User atomic Verified Download
+          (existing().status == 'published' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['downloadsCount', 'updatedAt']) &&
+            incoming().downloadsCount == existing().downloadsCount + 1 &&
+            !exists(/databases/$(database)/documents/apps/$(appId)/downloads/$(request.auth.uid)) &&
+            existsAfter(/databases/$(database)/documents/apps/$(appId)/downloads/$(request.auth.uid)))
+        );
+
+      allow delete: if isValidId(appId) && isAdmin();
+
+      // Releases subcollection
+      match /releases/{releaseId} {
+        allow get: if isValidId(appId) && isValidId(releaseId) &&
+          (existing().status == 'published' || isAdmin());
+        allow list: if isValidId(appId) && (existing().status == 'published' || isOwnerEmail());
+        allow create: if isValidId(appId) && isValidId(releaseId) && isAdmin() &&
+          exists(/databases/$(database)/documents/apps/$(appId)) &&
+          isValidAppRelease(incoming(), appId) &&
+          incoming().createdAt == request.time;
+        allow update: if isValidId(appId) && isValidId(releaseId) && isAdmin() &&
+          isValidAppRelease(incoming(), appId) &&
+          incoming().appId == existing().appId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes']);
+        allow delete: if isValidId(appId) && isValidId(releaseId) && isAdmin();
+      }
+
+      // Comments subcollection
+      match /comments/{commentId} {
+        allow get: if isValidId(appId) && isValidId(commentId) && (existing().status == 'visible' || isOwner(existing().uid) || isAdmin());
+        allow list: if isValidId(appId) && (existing().status == 'visible' || isOwnerEmail() || (isVerifiedUser() && existing().uid == request.auth.uid));
+
+        allow create: if isValidId(appId) && isValidId(commentId) && isVerifiedUser() &&
+          exists(/databases/$(database)/documents/apps/$(appId)) &&
+          get(/databases/$(database)/documents/apps/$(appId)).data.status == 'published' &&
+          isValidComment(incoming(), appId) &&
+          incoming().uid == request.auth.uid &&
+          incoming().status == 'visible' &&
+          incoming().reported == false &&
+          (!('ownerReply' in incoming()) || incoming().ownerReply == '') &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isValidId(appId) && isValidId(commentId) && isVerifiedUser() &&
+          isValidComment(incoming(), appId) &&
+          incoming().appId == existing().appId &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            // Admin moderation or reply
+            (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['ownerReply', 'ownerReplyAt', 'status', 'reported', 'updatedAt'])) ||
+            // Author edits their own comment text
+            (isOwner(existing().uid) && incoming().diff(existing()).affectedKeys().hasOnly(['text', 'updatedAt'])) ||
+            // Any verified user can flag a comment as reported
+            (incoming().diff(existing()).affectedKeys().hasOnly(['reported', 'updatedAt']) && incoming().reported == true)
+          );
+
+        allow delete: if isValidId(appId) && isValidId(commentId) && (isOwner(existing().uid) || isAdmin());
+      }
+
+      // Likes subcollection
+      match /likes/{userId} {
+        allow get: if isValidId(appId) && isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwnerEmail();
+        allow create: if isValidId(appId) && isValidId(userId) && isOwner(userId) &&
+          exists(/databases/$(database)/documents/apps/$(appId)) &&
+          isValidLike(incoming(), appId, userId) &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(appId) && isValidId(userId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Ratings subcollection
+      match /ratings/{userId} {
+        allow get: if isValidId(appId) && isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwnerEmail();
+        allow create: if isValidId(appId) && isValidId(userId) && isOwner(userId) &&
+          exists(/databases/$(database)/documents/apps/$(appId)) &&
+          isValidRating(incoming(), appId, userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(appId) && isValidId(userId) && isOwner(userId) &&
+          isValidRating(incoming(), appId, userId) &&
+          incoming().appId == existing().appId &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['stars', 'updatedAt']);
+        allow delete: if isValidId(appId) && isValidId(userId) && isAdmin();
+      }
+
+      // Downloads ledger subcollection
+      match /downloads/{userId} {
+        allow get: if isValidId(appId) && isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwnerEmail() || (isVerifiedUser() && existing().uid == request.auth.uid);
+        allow create: if isValidId(appId) && isValidId(userId) && isOwner(userId) &&
+          exists(/databases/$(database)/documents/apps/$(appId)) &&
+          isValidDownload(incoming(), appId, userId) &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(appId) && isValidId(userId) && isAdmin();
+      }
+    }
+
+    // Tutorials
+    match /tutorials/{tutorialId} {
+      allow get: if isValidId(tutorialId) && (existing().status == 'published' || isAdmin());
+      allow list: if existing().status == 'published' || isOwnerEmail();
+      allow create: if isValidId(tutorialId) && isAdmin() && isValidTutorial(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(tutorialId) && isAdmin() && isValidTutorial(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['slug', 'title', 'coverImage', 'images', 'steps', 'videoUrl', 'linkedAppId', 'status', 'updatedAt']);
+      allow delete: if isValidId(tutorialId) && isAdmin();
+    }
+
+    // Reports & Contact messages
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && (isAdmin() || isOwner(existing().uid));
+      allow list: if isOwnerEmail() || (isVerifiedUser() && existing().uid == request.auth.uid);
+      allow create: if isValidId(reportId) && isVerifiedUser() && isValidReport(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(reportId) && isAdmin() && isValidReport(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    // Store public settings & AdSense placement config
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'store';
+      allow list: if false;
+      allow create: if isValidId(settingId) && settingId == 'store' && isAdmin() &&
+        isValidStoreSettings(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId) && settingId == 'store' && isAdmin() &&
+        isValidStoreSettings(incoming()) && incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'storeName', 'adsensePublisherId', 'adsEnabled', 'adSlotHomeBanner', 'adSlotAppPage',
+          'hiddenAdRoutes', 'supabaseUrl', 'supabaseAnonKey', 'workerUrl', 'githubRepo',
+          'supportEmail', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Owner audit logs
+    match /adminLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isOwnerEmail();
+      allow create: if isValidId(logId) && isAdmin() && isValidAdminLog(incoming()) &&
+        incoming().adminUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

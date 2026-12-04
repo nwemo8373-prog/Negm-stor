@@ -1,0 +1,14 @@
+name = "negm-store-gateway"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "gen-lang-client-0776019211"
+OWNER_EMAIL = "tiknegm@gmail.com"
+GITHUB_REPO = "your-username/negm-store-files"
+ALLOWED_ORIGINS = "https://your-username.github.io,http://localhost:3000"
+
+# Configure encrypted secrets via Wrangler CLI (never commit secrets):
+# wrangler secret put GITHUB_TOKEN
+# wrangler secret put SUPABASE_URL
+# wrangler secret put SUPABASE_SERVICE_ROLE_KEY

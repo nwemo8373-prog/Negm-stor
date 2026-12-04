@@ -1,0 +1,78 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "apps": {
+      ".read": true,
+      "$appId": {
+        ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'tiknegm@gmail.com' || root.child('admins').child(auth.uid).exists())"
+      }
+    },
+    "games": {
+      ".read": true,
+      "$gameId": {
+        ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'tiknegm@gmail.com' || root.child('admins').child(auth.uid).exists())"
+      }
+    },
+    "categories": {
+      ".read": true,
+      "$catId": {
+        ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'tiknegm@gmail.com' || root.child('admins').child(auth.uid).exists())"
+      }
+    },
+    "featured": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'tiknegm@gmail.com' || root.child('admins').child(auth.uid).exists())"
+    },
+    "settings": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'tiknegm@gmail.com' || root.child('admins').child(auth.uid).exists())"
+    },
+    "users": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || (auth.token.email_verified == true && auth.token.email == 'tiknegm@gmail.com'))",
+        ".write": "auth != null && auth.uid == $uid && !newData.child('role').exists() && !newData.child('isAdmin').exists()"
+      }
+    },
+    "comments": {
+      "$appId": {
+        ".read": true,
+        "$commentId": {
+          ".write": "auth != null && auth.token.email_verified == true && ((!data.exists() && newData.child('uid').val() == auth.uid) || (data.exists() && data.child('uid').val() == auth.uid) || (auth.token.email == 'tiknegm@gmail.com'))"
+        }
+      }
+    },
+    "likes": {
+      "$appId": {
+        ".read": true,
+        "$uid": {
+          ".write": "auth != null && auth.token.email_verified == true && auth.uid == $uid"
+        }
+      }
+    },
+    "ratings": {
+      "$appId": {
+        ".read": true,
+        "$uid": {
+          ".write": "auth != null && auth.token.email_verified == true && auth.uid == $uid && newData.child('stars').isNumber() && newData.child('stars').val() >= 1 && newData.child('stars').val() <= 5"
+        }
+      }
+    },
+    "downloads": {
+      "$appId": {
+        "$uid": {
+          ".read": "auth != null && (auth.uid == $uid || (auth.token.email_verified == true && auth.token.email == 'tiknegm@gmail.com'))",
+          ".write": "auth != null && auth.token.email_verified == true && auth.uid == $uid && !data.exists()"
+        }
+      }
+    },
+    "admins": {
+      ".read": "auth != null && auth.token.email_verified == true && auth.token.email == 'tiknegm@gmail.com'",
+      ".write": "auth != null && auth.token.email_verified == true && auth.token.email == 'tiknegm@gmail.com'"
+    },
+    "adminLogs": {
+      ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'tiknegm@gmail.com' || root.child('admins').child(auth.uid).exists())",
+      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'tiknegm@gmail.com' || root.child('admins').child(auth.uid).exists())"
+    }
+  }
+}

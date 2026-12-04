@@ -1,0 +1,765 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized store owner or admin UID entry.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "addedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "addedBy", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public-safe user profile without PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "favorites": {
+          "type": "array",
+          "description": "Bounded list of favorite app IDs (max 100)."
+        },
+        "followedCategories": {
+          "type": "array",
+          "description": "Bounded list of followed category IDs (max 30)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "favorites", "followedCategories", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document for user email.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Store category for Android apps and games.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "nameAr": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "nameEn": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "type": {
+          "type": "string",
+          "enum": ["game", "app", "both"]
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "order": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "nameAr", "nameEn", "type", "order", "createdAt", "updatedAt"]
+    },
+    "AppEntry": {
+      "title": "AppEntry",
+      "description": "Android game or app published or drafted in NEGM STORE.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "shortDesc": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 280
+        },
+        "fullDesc": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10000
+        },
+        "features": {
+          "type": "array",
+          "description": "Bounded feature strings (max 20)."
+        },
+        "developer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "type": {
+          "type": "string",
+          "enum": ["game", "app"]
+        },
+        "categoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "iconUrl": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "coverUrl": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "screenshots": {
+          "type": "array",
+          "description": "Bounded screenshot URLs (max 10)."
+        },
+        "videoUrl": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "apkUrl": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "releaseTag": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "releaseUrl": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "externalUrl": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "fileSizeBytes": {
+          "type": "number"
+        },
+        "sha256": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "minAndroid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "releaseDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": ["published", "draft"]
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "popular": {
+          "type": "boolean"
+        },
+        "editorPick": {
+          "type": "boolean"
+        },
+        "editorialRating": {
+          "type": "number"
+        },
+        "editorialBadge": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "keywords": {
+          "type": "array",
+          "description": "Bounded keywords (max 15)."
+        },
+        "downloadsCount": {
+          "type": "number"
+        },
+        "likesCount": {
+          "type": "number"
+        },
+        "ratingSum": {
+          "type": "number"
+        },
+        "ratingCount": {
+          "type": "number"
+        },
+        "star1": {
+          "type": "number"
+        },
+        "star2": {
+          "type": "number"
+        },
+        "star3": {
+          "type": "number"
+        },
+        "star4": {
+          "type": "number"
+        },
+        "star5": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "slug",
+        "name",
+        "shortDesc",
+        "fullDesc",
+        "developer",
+        "type",
+        "categoryId",
+        "iconUrl",
+        "screenshots",
+        "version",
+        "fileSizeBytes",
+        "minAndroid",
+        "releaseDate",
+        "status",
+        "featured",
+        "popular",
+        "editorPick",
+        "editorialRating",
+        "keywords",
+        "downloadsCount",
+        "likesCount",
+        "ratingSum",
+        "ratingCount",
+        "star1",
+        "star2",
+        "star3",
+        "star4",
+        "star5",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AppRelease": {
+      "title": "AppRelease",
+      "description": "Archived or active APK release record linked to GitHub Releases.",
+      "type": "object",
+      "properties": {
+        "appId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "tag": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "assetUrl": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "releaseUrl": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "fileSizeBytes": {
+          "type": "number"
+        },
+        "sha256": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["published", "draft"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["appId", "version", "tag", "assetUrl", "releaseUrl", "fileSizeBytes", "status", "createdAt"]
+    },
+    "AppComment": {
+      "title": "AppComment",
+      "description": "User comment on an app with optional owner reply.",
+      "type": "object",
+      "properties": {
+        "appId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "authorPhoto": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "ownerReply": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["visible", "hidden"]
+        },
+        "reported": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["appId", "uid", "authorName", "text", "status", "reported", "createdAt", "updatedAt"]
+    },
+    "AppLike": {
+      "title": "AppLike",
+      "description": "Per-user deterministic like marker preventing duplicate likes.",
+      "type": "object",
+      "properties": {
+        "appId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["appId", "uid", "createdAt"]
+    },
+    "AppRating": {
+      "title": "AppRating",
+      "description": "Per-user deterministic star rating (1..5) preventing duplicates.",
+      "type": "object",
+      "properties": {
+        "appId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "stars": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["appId", "uid", "stars", "createdAt", "updatedAt"]
+    },
+    "AppDownload": {
+      "title": "AppDownload",
+      "description": "Verified download ledger entry per user/app.",
+      "type": "object",
+      "properties": {
+        "appId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "appName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["appId", "appName", "uid", "version", "createdAt"]
+    },
+    "Tutorial": {
+      "title": "Tutorial",
+      "description": "Guide or walkthrough authored by store owner.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "coverImage": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "images": {
+          "type": "array",
+          "description": "Bounded step images (max 15)."
+        },
+        "steps": {
+          "type": "array",
+          "description": "Bounded step text items (max 30)."
+        },
+        "videoUrl": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "linkedAppId": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "status": {
+          "type": "string",
+          "enum": ["published", "draft"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["slug", "title", "images", "steps", "status", "createdAt", "updatedAt"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "Abuse report, app report, or contact message submitted to store owner.",
+      "type": "object",
+      "properties": {
+        "targetType": {
+          "type": "string",
+          "enum": ["app", "comment", "contact"]
+        },
+        "targetId": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "details": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "resolved", "dismissed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["targetType", "uid", "senderName", "reason", "details", "status", "createdAt", "updatedAt"]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Public store configuration and monetization placement toggles.",
+      "type": "object",
+      "properties": {
+        "storeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "adsensePublisherId": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "adsEnabled": {
+          "type": "boolean"
+        },
+        "adSlotHomeBanner": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "adSlotAppPage": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "hiddenAdRoutes": {
+          "type": "array",
+          "description": "Routes where ads are disabled (max 20)."
+        },
+        "supabaseUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "supabaseAnonKey": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "workerUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "githubRepo": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "supportEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["storeName", "adsEnabled", "hiddenAdRoutes", "updatedAt"]
+    },
+    "AdminLog": {
+      "title": "AdminLog",
+      "description": "Immutable owner audit log.",
+      "type": "object",
+      "properties": {
+        "adminUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "targetType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["adminUid", "action", "targetType", "targetId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized store owner/admin accounts."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public-safe user profile (favorites, followed categories)."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Private PII (email) readable only by the user or owner."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Store categories."
+    },
+    "/apps/{appId}": {
+      "schema": { "$ref": "#/entities/AppEntry" },
+      "description": "Published and draft Android apps and games."
+    },
+    "/apps/{appId}/releases/{releaseId}": {
+      "schema": { "$ref": "#/entities/AppRelease" },
+      "description": "GitHub Release version history for each app."
+    },
+    "/apps/{appId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/AppComment" },
+      "description": "User comments and owner replies per app."
+    },
+    "/apps/{appId}/likes/{userId}": {
+      "schema": { "$ref": "#/entities/AppLike" },
+      "description": "Deterministic per-user like record."
+    },
+    "/apps/{appId}/ratings/{userId}": {
+      "schema": { "$ref": "#/entities/AppRating" },
+      "description": "Deterministic per-user rating (1-5)."
+    },
+    "/apps/{appId}/downloads/{userId}": {
+      "schema": { "$ref": "#/entities/AppDownload" },
+      "description": "Verified per-user download marker."
+    },
+    "/tutorials/{tutorialId}": {
+      "schema": { "$ref": "#/entities/Tutorial" },
+      "description": "Owner-authored installation and usage tutorials."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "App/comment abuse reports and contact inquiries."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Store public settings and AdSense configuration."
+    },
+    "/adminLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminLog" },
+      "description": "Owner-only audit trail."
+    }
+  }
+}

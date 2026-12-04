@@ -1,0 +1,6 @@
+{
+  "name": "NEGM STORE",
+  "description": "متجر NEGM STORE الاحترافي لألعاب وتطبيقات Android بروابط تحميل مباشرة وتقييمات حقيقية ولوحة إدارة متكاملة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
