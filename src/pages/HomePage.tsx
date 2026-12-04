@@ -134,15 +134,17 @@ export function HomePage() {
     <div className="negm-ambient-glow">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-12">
         {/* Hero Banner + Search */}
-        <section className="relative rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 bg-[#0B0D14]">
-          <img
-            src={STORE_ASSETS.heroBanner}
-            alt="NEGM STORE Gaming Showcase"
-            className="w-full h-[360px] sm:h-[420px] object-cover opacity-80"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#06070B] via-[#06070B]/70 to-black/25" />
+        <section className="relative rounded-2xl border border-slate-200 dark:border-white/10 bg-[#0B0D14] min-h-[380px] sm:min-h-[420px] flex flex-col justify-end">
+          <div className="absolute inset-0 rounded-2xl overflow-hidden pointer-events-none">
+            <img
+              src={STORE_ASSETS.heroBanner}
+              alt="NEGM STORE Gaming Showcase"
+              className="w-full h-full object-cover opacity-80"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#06070B] via-[#06070B]/75 to-black/30" />
+          </div>
 
-          <div className="absolute inset-0 flex flex-col justify-end p-6 sm:p-10 max-w-3xl space-y-5">
+          <div className="relative z-10 flex flex-col justify-end p-5 sm:p-10 max-w-3xl space-y-4 sm:space-y-5">
             <div className="space-y-2.5">
               <p className="text-xs font-semibold text-blue-400 tracking-wide">
                 NEGM STORE · Android Games & Apps

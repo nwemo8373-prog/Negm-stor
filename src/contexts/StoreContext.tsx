@@ -267,6 +267,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       await signInWithPopup(auth, googleProvider);
       notify(lang === 'ar' ? 'تم تسجيل الدخول بنجاح' : 'Signed in successfully', 'success');
     } catch (err) {
+      const code = (err as { code?: string })?.code || '';
+      if (code === 'auth/unauthorized-domain') {
+        const host = typeof window !== 'undefined' ? window.location.hostname : '';
+        notify(
+          lang === 'ar'
+            ? `النطاق (${host}) غير مضاف في Authorized domains داخل Firebase Authentication.`
+            : `Domain (${host}) is not listed in Firebase Authentication Authorized domains.`,
+          'error'
+        );
+        return;
+      }
       const msg = err instanceof Error ? err.message : 'فشل تسجيل الدخول';
       notify(msg, 'error');
     }
